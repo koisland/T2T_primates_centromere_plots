@@ -1,0 +1,82 @@
+import os
+import re
+
+OUTPUT_DIR = "plots"
+LOG_DIR = "logs"
+# Need to extract chrom from filename.
+RGX_CHROM = re.compile(r"\.(chr.*?):")
+
+rule download_data:
+    input:
+        data_sheet="config/T2T-Primates_CenSat_hub_trackDB_data.csv"
+    output:
+        touch(os.path.join(OUTPUT_DIR, "download.done"))
+    params:
+        script="workflow/scripts/download_sort_data.py"
+    log:
+        os.path.join(LOG_DIR, "download_data.log")
+    shell:
+        """
+        python {params.script} {input.data_sheet} 2> {log}
+        """
+
+checkpoint generate_config:
+    input:
+        asm_dir="/project/logsdon_shared/data/PrimateT2T/assemblies",
+        # Should have *.centromeric_regions.bed"
+        region_dir="/project/logsdon_shared/data/PrimateT2T/regions",
+    output:
+        directory("data/cfg/")
+    params:
+        script="workflow/scripts/generate_config.py"
+    log:
+        os.path.join(LOG_DIR, "generate_config.log")
+    shell:
+        """
+        python {params.script} {input.asm_dir} {input.region_dir} {output}
+        """
+
+rule cenplot:
+    input:
+        cfg=os.path.join(rules.generate_config.output[0], "{ctg}.yaml"),
+    output:
+        directory(os.path.join(OUTPUT_DIR, "{ctg}"))
+    resources:
+        mem="50GB"
+    params:
+        chrom=lambda wc: RGX_CHROM.search(wc.ctg).group(1)
+    threads:
+        1
+    log:
+        os.path.join(LOG_DIR, "cenplot_{ctg}.log")
+    shell:
+        """
+        cenplot draw -t {input.cfg} -c {params.chrom} -d {output} -p {threads}
+        """
+
+rule link_plots:
+    input:
+        rules.cenplot.output
+    output:
+        os.path.join(OUTPUT_DIR, "linked", "{ctg}.png")
+    shell:
+        """
+        ln -s $(realpath {input}/*.png) {output}
+        """
+
+def cenplots(wc):
+    cfg_dir = checkpoints.generate_config.get(**wc).output[0]
+    ctgs = glob_wildcards(os.path.join(cfg_dir, "{ctg}.yaml")).ctg
+    return expand(rules.link_plots.output, ctg=ctgs)
+
+rule plots_done:
+    input:
+        cenplots
+    output:
+        touch(os.path.join(OUTPUT_DIR, "cenplots.done"))
+
+rule all:
+    input:
+        rules.plots_done.output
+    default_target:
+        True

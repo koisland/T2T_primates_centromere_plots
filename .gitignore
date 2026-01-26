@@ -1,4 +1,5 @@
 data
-plots
+plots*
 logs
 .snakemake
+KO_working

@@ -86,12 +86,6 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
         for line in fh:
             chrom, st, end, *_ = line.strip().split("\t")
             region_str = f"{chrom}:{st}-{end}"
-
-            if sample == "mPanTro3.hap1hap2.v1":
-                cendetecthor_version = "v2"
-            else:
-                cendetecthor_version = "v1"
-
             tracks = [
                 track_label(
                     subset_to_rgn(
@@ -119,9 +113,9 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
                 ),
                 track_label(
                     subset_to_rgn(
-                        os.path.join("data", "asat_hor_CENdetectHOR", f"{NAME_MAPPING_CENDETECTHOR[sample]}_HORannotation_{cendetecthor_version}.bed"),
+                        os.path.join("data", "asat_hor_CENdetectHOR", f"{NAME_MAPPING_CENDETECTHOR[sample]}_HORannotation_v2.bed"),
                         chrom, st, end,
-                        os.path.join("data", "asat_hor_CENdetectHOR", f"{NAME_MAPPING_CENDETECTHOR[sample]}_HORannotation_{cendetecthor_version}.{region_str}.bed")
+                        os.path.join("data", "asat_hor_CENdetectHOR", f"{NAME_MAPPING_CENDETECTHOR[sample]}_HORannotation_v2.{region_str}.bed")
                     ),
                     title=legend_names[3]
                 ),
@@ -168,12 +162,13 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
 
             config = {
                 "settings": dict(
-                    format = "png",
+                    format = ["png", "pdf"],
                     transparent = True,
                     dim = [17.0, 17.0],
                     axis_h_pad = 0.1,
                     dpi = 600,
-                    layout = "constrained"
+                    layout = "constrained",
+                    title = f"{sample}_{region_str}"
                 ),
                 "tracks": tracks
             }

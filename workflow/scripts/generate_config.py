@@ -13,6 +13,9 @@ import sys
 import glob
 import yaml
 import subprocess
+
+import polars as pl
+
 from concurrent.futures import Future, ProcessPoolExecutor
 
 SCRIPT_DIR = os.path.dirname(__file__)
@@ -48,7 +51,7 @@ def track_mdp(path: str, **kwargs):
     return {
         "position": "relative",
         "type": "selfident",
-        "proportion": 1.6,
+        "proportion": 1.0,
         "path": os.path.abspath(path),
         "options": { "legend": True, "hide_x": False, "invert": True, "legend_asp_ratio": 1.0 },
         **kwargs
@@ -80,12 +83,31 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
             "Centromere structure",
             "Alpha-satellite SF",
             "Alpha-satellite SF\nstrand orientation",
-            "CENdetectHOR annotation"
+            "CENdetectHOR\nannotation"
         )
 
         for line in fh:
             chrom, st, end, *_ = line.strip().split("\t")
             region_str = f"{chrom}:{st}-{end}"
+
+            bed_strand = os.path.join("data", "asat_strand", f"{sample}.strand.bed")
+            bed_renamed_strand = os.path.join("data", "asat_strand", f"{sample}.renamed.strand.bed")
+            if not os.path.exists(bed_renamed_strand):
+                pl.read_csv(
+                    bed_strand,
+                    separator="\t",
+                    has_header=False,
+                    new_columns=("chrom", "st", "end", "name", "score", "strand", "tst", "tend", "item_rgb")
+                ).with_columns(
+                    name=pl.when(pl.col("strand") == "+")
+                    .then(pl.lit("Forward"))
+                    .otherwise(pl.lit("Reverse"))
+                ).write_csv(
+                    bed_renamed_strand,
+                    separator="\t",
+                    include_header=False
+                )
+
             tracks = [
                 track_label(
                     subset_to_rgn(
@@ -105,7 +127,7 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
                 ),
                 track_label(
                     subset_to_rgn(
-                        os.path.join("data", "asat_strand", f"{sample}.strand.bed"),
+                        bed_renamed_strand,
                         chrom, st, end,
                         os.path.join("data", "asat_strand", f"{sample}.{region_str}.strand.bed")
                     ),
@@ -130,6 +152,15 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
                 )
             ]
 
+            # 5mC methylation
+            bw_5mc = glob.glob(os.path.join("data", "ont5mc", f"{NAME_MAPPING_CDR[sample]}_ont2patched*.bw"))[0]
+            bg_5mc = os.path.join("data", "ont5mc", f"{NAME_MAPPING_CDR[sample]}.{region_str}.bg")
+            if not os.path.exists(bg_5mc):
+                subprocess.run(["bash", SRC_SUBSET_BW, bw_5mc, chrom, st, end, bg_5mc, "5000"], check=True)
+            tracks.append(
+                track_value(bg_5mc, title=r"Average CpG methylation\n(% over 5 kbp window)")
+            )
+
             # CENP-A DiMeLo
             # Subset 
             bw_dimelo = glob.glob(os.path.join("data", "cenpa_dimelo", f"{NAME_MAPPING_CDR[sample]}*.bw"))[0]
@@ -137,16 +168,16 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
             if not os.path.exists(bg_dimelo):
                 subprocess.run(["bash", SRC_SUBSET_BW, bw_dimelo, chrom, st, end, bg_dimelo, "5000"], check=True)
             tracks.append(
-                track_value(bg_dimelo, title="Normalized CENP-A DiMeLo-seq signal\n(relative to IgG)")
+                track_value(bg_dimelo, title="Normalized CENP-A DiMeLo-seq signal\n(relative to IgG over 5 kbp window)")
             )
 
             # CENP-A CR 5 kbp
             bw_cr = glob.glob(os.path.join("data", "cenpa_cr_5kb", f"{NAME_MAPPING_CDR[sample]}*.bw"))[0]
             bg_cr = os.path.join("data", "cenpa_cr_5kb", f"{NAME_MAPPING_CDR[sample]}.{region_str}.bg")
             if not os.path.exists(bg_cr):
-                subprocess.run(["bash", SRC_SUBSET_BW, bw_cr, chrom, st, end, bg_cr], check=True)
+                subprocess.run(["bash", SRC_SUBSET_BW, bw_cr, chrom, st, end, bg_cr, ""], check=True)
             tracks.append(
-                track_value(bg_cr, title="Fold-enrichment of CENP-A CUT&RUN data\n(relative to IgG)")
+                track_value(bg_cr, title="Fold enrichment of CENP-A CUT&RUN data\n(relative to IgG over 5 kbp window)")
             )
 
             # ModDotPlot
@@ -166,7 +197,7 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
                     transparent = True,
                     dim = [17.0, 17.0],
                     axis_h_pad = 0.1,
-                    dpi = 600,
+                    dpi = 300,
                     layout = "constrained",
                     title = f"{sample}_{region_str}"
                 ),
@@ -181,10 +212,13 @@ def create_cfg(file: str, asm_dir: str, cfg_dir: str):
             )
 
             for i in range(0,4):
+                # censat
                 if i == 0:
-                    ncols = 1
+                    ncols = 2
+                # cendetecthor
                 elif i == 3:
-                    ncols = 5
+                    ncols = 4
+                # others
                 else:
                     ncols = 6
                 title=legend_names[i]

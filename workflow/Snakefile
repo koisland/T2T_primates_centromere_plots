@@ -58,10 +58,12 @@ rule link_plots:
     input:
         rules.cenplot.output
     output:
-        os.path.join(OUTPUT_DIR, "linked", "{ctg}.png")
+        png=os.path.join(OUTPUT_DIR, "linked", "{ctg}.png"),
+        pdf=os.path.join(OUTPUT_DIR, "linked", "{ctg}.pdf"),
     shell:
         """
-        ln -s $(realpath {input}/*.png) {output}
+        ln -s $(realpath {input}/*.png) {output.png}
+        ln -s $(realpath {input}/*.pdf) {output.pdf}
         """
 
 def cenplots(wc):

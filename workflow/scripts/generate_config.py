@@ -53,7 +53,7 @@ def track_mdp(path: str, **kwargs):
         "type": "selfident",
         "proportion": 1.0,
         "path": os.path.abspath(path),
-        "options": { "legend": True, "hide_x": False, "invert": True, "legend_asp_ratio": 1.0 },
+        "options": { "legend": True, "hide_x": False, "invert": True, "legend_asp_ratio": 1.0, "colorscale": "config/colorscale.tsv" },
         **kwargs
     }
 

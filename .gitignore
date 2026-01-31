@@ -3,3 +3,4 @@ plots*
 logs
 .snakemake
 KO_working
+pwc_src

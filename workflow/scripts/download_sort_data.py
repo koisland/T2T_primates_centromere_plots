@@ -3,11 +3,12 @@ import subprocess
 import polars as pl
 import urllib.request
 
+
 def main():
     # "/project/logsdon_shared/projects/PrimateT2T/CenPlot/config/T2T-Primates_CenSat_hub_trackDB_data.csv"
     data_sheet = sys.argv[1]
     df = pl.read_csv(data_sheet, truncate_ragged_lines=True)
-    
+
     for line in df.iter_rows(named=True):
         track = line["track"]
         outdir = os.path.join("data", track)
@@ -29,6 +30,7 @@ def main():
             if url.endswith("bb"):
                 subprocess.run(["bigbedtobed", output_path, f"{fname}.bed"], check=True)
             print(url)
+
 
 if __name__ == "__main__":
     raise SystemExit(main())

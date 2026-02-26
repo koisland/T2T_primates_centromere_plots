@@ -65,5 +65,6 @@ def main():
         for itv in bin_freq(chrom, min_st, max_end, itree, args.window):
             print("\t".join(str(e) for e in itv), file=args.output_bedgraph)
 
+
 if __name__ == "__main__":
     raise SystemExit(main())

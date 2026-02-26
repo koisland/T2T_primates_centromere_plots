@@ -27,13 +27,15 @@ checkpoint generate_config:
         region_dir="/project/logsdon_shared/data/PrimateT2T/regions",
     output:
         directory("data/cfg/")
+    threads:
+        12
     params:
         script="workflow/scripts/generate_config.py"
     log:
         os.path.join(LOG_DIR, "generate_config.log")
     shell:
         """
-        python {params.script} {input.asm_dir} {input.region_dir} {output}
+        python {params.script} {input.asm_dir} {input.region_dir} {output} &> {log}
         """
 
 rule cenplot:
